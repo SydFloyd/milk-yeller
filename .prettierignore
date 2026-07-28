@@ -1,0 +1,5 @@
+.next
+.open-next
+node_modules
+public/media/generated
+package-lock.json

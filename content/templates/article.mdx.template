@@ -1,0 +1,22 @@
+---
+title: "Essay title"
+description: "One sentence that earns the click."
+published: "2026-07-28"
+tags:
+  - field notes
+featured: false
+draft: true
+sample: false
+cover:
+  src: "essays/essay-slug/cover.webp"
+  alt: "Describe what is visibly present."
+  width: 2400
+  height: 1600
+  focalPoint: "50% 50%"
+---
+
+Begin here.
+
+## A section heading
+
+Use ordinary **Markdown** for the article.

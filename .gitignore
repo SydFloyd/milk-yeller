@@ -1,0 +1,24 @@
+# dependencies
+/node_modules
+
+# Next.js / OpenNext
+/.next
+/.open-next
+/out
+
+# local environment values
+.env
+.env.local
+.env.*.local
+
+# test output
+/coverage
+/playwright-report
+/test-results
+/.artifacts
+
+# editor / operating system
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+npm-debug.log*

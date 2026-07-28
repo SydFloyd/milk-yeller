@@ -1,0 +1,36 @@
+---
+title: "Collection title"
+description: "A concise description of the sequence."
+published: "2026-07-28"
+dateRange: "2025–2026"
+location: "A deliberately broad place"
+tags:
+  - landscape
+featured: false
+draft: true
+sample: false
+cover:
+  src: "collections/collection-slug/cover.webp"
+  alt: "Describe what is visibly present."
+  width: 2400
+  height: 1600
+  focalPoint: "50% 50%"
+photos:
+  - id: "first-frame"
+    src: "collections/collection-slug/first-frame.webp"
+    alt: "Describe what is visibly present."
+    width: 2400
+    height: 1600
+    caption: "Optional context."
+    capturedAt: "2026-07-28"
+    location: "Broad location"
+    camera: "Camera"
+    lens: "Lens"
+    focalLength: "50 mm"
+    aperture: "f/5.6"
+    shutterSpeed: "1/250 s"
+    iso: 200
+    display: "wide"
+---
+
+An optional introduction to the sequence.
