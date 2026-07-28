@@ -4,7 +4,9 @@
 # Next.js / OpenNext
 /.next
 /.open-next
+/dist
 /out
+next-env.d.ts
 
 # local environment values
 .env

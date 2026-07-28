@@ -44,7 +44,7 @@ portfolio. Their prompt set and provenance are recorded in
 - Next.js App Router with React Server Components
 - MDX parsed at build time and validated with Zod
 - Self-hosted variable EB Garamond
-- OpenNext output for Cloudflare-compatible deployment
+- Static output for Cloudflare Workers Static Assets
 - RSS, sitemap, Open Graph metadata, and responsive image handling
 
 Neon is intentionally not used. A database would add credentials, migrations, runtime

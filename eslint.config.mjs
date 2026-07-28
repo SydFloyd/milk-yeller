@@ -8,6 +8,8 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     ".open-next/**",
+    "dist/**",
+    "out/**",
     "node_modules/**",
     "public/media/generated/**",
   ]),

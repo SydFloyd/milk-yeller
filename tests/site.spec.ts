@@ -34,9 +34,9 @@ test("primary journeys are linked without a hidden menu", async ({ page }) => {
     page.getByRole("navigation", { name: "Primary navigation" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Writing", exact: true }).click();
-  await expect(page).toHaveURL(/\/writing$/);
+  await expect(page).toHaveURL(/\/writing\/?$/);
   await page.getByRole("link", { name: "On Looking Slowly" }).click();
-  await expect(page).toHaveURL(/\/writing\/on-looking-slowly$/);
+  await expect(page).toHaveURL(/\/writing\/on-looking-slowly\/?$/);
 });
 
 test("gallery images retain meaningful alternative text", async ({ page }) => {

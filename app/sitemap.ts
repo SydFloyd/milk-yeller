@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { getArticles, getGalleries } from "@/lib/content";
 import { siteConfig } from "@/lib/site";
 
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const fixedRoutes = ["", "/photography", "/writing", "/about", "/archive"].map(
     (route) => ({
