@@ -2,9 +2,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "milk-yeller",
   "compatibility_date": "2026-07-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "vinext/server/fetch-handler",
   "assets": {
-    "directory": "./dist",
-    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    "directory": "dist/client",
+    "not_found_handling": "none",
   },
   "observability": {
     "enabled": true,

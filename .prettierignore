@@ -1,5 +1,6 @@
 .next
 .open-next
+.vinext
 dist
 out
 node_modules

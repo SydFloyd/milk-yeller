@@ -8,6 +8,8 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     ".open-next/**",
+    ".vinext/**",
+    ".artifacts/**",
     "dist/**",
     "out/**",
     "node_modules/**",
