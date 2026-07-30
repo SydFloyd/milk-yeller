@@ -1,156 +1,124 @@
-# Admin CMS plan
+# Payload CMS operations
 
-Status: planned; the current public site still reads `content/**/*.mdx`.
+Status: implemented. Payload runs inside the Next.js application, serves its editor
+at `/admin`, stores structured content in Neon, and stores public web images in
+Cloudflare R2.
 
-## Direction
+## Identity and database roles
 
-Use Payload CMS in this Next.js application:
+There are two independent kinds of identity:
 
-- Payload's generated `/admin` interface for the single author
-- a dedicated Neon Postgres database for content, users, drafts, and versions
-- Cloudflare R2 for public, export-ready web photographs
-- native Vercel deployment for the Next.js application
+| Identity              | What it does                                         | Where it exists            |
+| --------------------- | ---------------------------------------------------- | -------------------------- |
+| Payload user          | Human email/password login for `/admin`              | `users` collection in Neon |
+| `milk_yeller_runtime` | Runs public reads and authenticated CMS reads/writes | Neon role, pooled URL      |
+| `neondb_owner`        | Owns schema objects and runs committed migrations    | Neon role, direct URL      |
+| `milk_yeller_user`    | Unused console-created legacy role                   | Neon role                  |
+| `milk_yeller_admin`   | Unused console-created legacy role                   | Neon role                  |
 
-This replaces YAML/frontmatter maintenance with forms while preserving the site's
-simple public design.
+The names `milk_yeller_user` and `milk_yeller_admin` do **not** correspond to Payload
+visitors or administrators. Neon console-created roles inherit elevated
+`neon_superuser` membership, so they are not used by this application and can be
+removed after all saved connections have been checked.
 
-## Editing model
+Both the public website and `/admin` use the same `DATABASE_URL` for
+`milk_yeller_runtime`. Payload authenticates the human and applies collection access
+rules before issuing database queries. Logging into `/admin` does not change the
+Postgres role.
 
-The admin will provide:
+The runtime role needs:
 
-- **Articles** with title, slug, description, publication date, tags, cover,
-  featured state, drafts, and formatted body content
-- **Galleries** with shared metadata, introduction, cover, and a draggable sequence
-  of photographs
-- **Media** with one upload plus reusable alt text, caption, capture date, broad
-  location, camera, lens, exposure, and dimensions
-- **Site settings** for About text and other small pieces of site copy
+- `CONNECT` on the database and `USAGE` on `public`;
+- `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on Payload tables; and
+- `USAGE` and `SELECT` on Payload sequences.
 
-Technical photograph metadata lives on the Media item. A gallery row only selects the
-image, its display treatment, and optional per-gallery caption/alt overrides.
+It must not own the database or schema and must not receive `CREATE`, `TRUNCATE`, or
+migration privileges. Default privileges owned by `neondb_owner` grant the same
+table and sequence permissions to future objects.
 
-## Required environment
+## Collection access
 
-```dotenv
-# Pooled production connection for the SQL-created, restricted runtime role.
-DATABASE_URL=postgresql://NEON_POOLED_RUNTIME_CONNECTION
+- Unauthenticated visitors can read published Articles and Photo collections.
+- Drafts and versions require an authenticated Payload user.
+- Media records and their descriptive metadata require authentication. Public pages
+  resolve only the media attached to an already-published article or collection.
+- Users and the admin interface require authentication after the first user exists.
+- There is no visitor-facing write API or account-registration interface.
 
-# Direct connection for migrations only; do not add this to Vercel runtime.
-DATABASE_MIGRATION_URL=postgresql://NEON_DIRECT_NEONDB_OWNER_CONNECTION
+The server-only public data loaders override Media access only after applying both
+`_status = published` and `publishedAt <= now` to the parent document.
 
-PAYLOAD_SECRET=LONG_RANDOM_SECRET
-NEXT_PUBLIC_SERVER_URL=https://milk-yeller.com
+## Environment boundaries
 
-R2_BUCKET=milk-yeller
-R2_ACCESS_KEY_ID=BUCKET_SCOPED_ACCESS_KEY
-R2_SECRET_ACCESS_KEY=BUCKET_SCOPED_SECRET
-R2_ENDPOINT=https://101bc7ae0aa6fb8f7ae931bd96825652.r2.cloudflarestorage.com
-R2_PUBLIC_URL=https://media.milk-yeller.com
+| Context                     | Neon connection                          | Purpose                                          |
+| --------------------------- | ---------------------------------------- | ------------------------------------------------ |
+| Local application           | `develop`, pooled `milk_yeller_runtime`  | Development and `/admin`                         |
+| Vercel Preview              | `develop`, pooled `milk_yeller_runtime`  | Review branch code                               |
+| Vercel Production           | production, pooled `milk_yeller_runtime` | Live website and `/admin`                        |
+| Local develop migration     | `develop`, direct `neondb_owner`         | Apply a committed migration before previewing it |
+| GitHub production migration | production, direct `neondb_owner`        | Manual pre-merge migration                       |
 
-PREVIEW_SECRET=ANOTHER_LONG_RANDOM_SECRET
+The direct production URL exists only in the GitHub secret
+`DATABASE_MIGRATION_URL`. It must not be configured in Vercel. The local direct
+`develop` URL can live in ignored `.env.local` as `DATABASE_MIGRATION_URL`, but the
+Payload configuration reads `DATABASE_URL`; map the owner URL to that name only for
+the migration process and set `PAYLOAD_MIGRATING=true` for that command.
+
+`PAYLOAD_SECRET`, the R2 access key, and the R2 secret key are server-only. The R2
+endpoint and public media URL are identifiers, not credentials. See `.env.example`
+for the complete variable list.
+
+## First-user bootstrap
+
+Payload offers `/admin/create-first-user` only while its Users collection is empty.
+That bootstrap route is intentionally public, so production must receive its first
+owner before the new CMS routes are exposed. For each database:
+
+1. apply the initial migration;
+2. create the owner through the protected local app or the one-time
+   `npm run payload:create-admin` command;
+3. deploy or expose the application;
+4. sign out and confirm the login screen appears; and
+5. store the password in a password manager.
+
+Production and `develop` require separate users. Do not use a Postgres credential on
+the Payload login form.
+
+The bootstrap command reads `PAYLOAD_ADMIN_EMAIL`, `PAYLOAD_ADMIN_NAME`, and
+`PAYLOAD_ADMIN_PASSWORD` from the process, refuses to run if any user already
+exists, and requires a password of at least 14 characters. Do not save these
+variables in a committed file.
+
+This is deliberately a single-owner CMS: normal APIs cannot create or delete users,
+and an authenticated user can read and update only their own record. Password-reset
+email is not configured, so keep recovery credentials secure.
+
+## Starter-content seed
+
+The seed is create-only by default and requires an explicit target:
+
+```powershell
+$env:PAYLOAD_SEED_TARGET = "development"
+npm run payload:seed
+Remove-Item Env:PAYLOAD_SEED_TARGET
 ```
 
-All values except `NEXT_PUBLIC_SERVER_URL` are server-only. Store them as sensitive
-Vercel environment variables and never commit them.
+Use `--overwrite` only when intentionally replacing edited starter records.
+Production additionally requires `PAYLOAD_SEED_TARGET=production` and the
+`--allow-production` flag.
 
-The direct `neondb_owner` production connection belongs in the
-`DATABASE_MIGRATION_URL` GitHub Actions secret. Map it to `DATABASE_URL` only for the
-Payload migration command; do not add it to the Vercel runtime. Local migrations use
-the equivalent direct connection from the Neon `develop` branch.
+## Generated and committed artifacts
 
-## Neon database roles
+Schema and editor changes may require regenerating:
 
-Use the roles as follows:
-
-| Role                  | Purpose                                         | Connection                             |
-| --------------------- | ----------------------------------------------- | -------------------------------------- |
-| `neondb_owner`        | Owns the database and runs committed migrations | Direct Neon URL in migration jobs      |
-| `milk_yeller_runtime` | Runs the website and authenticated Payload APIs | Pooled Neon URL in Vercel              |
-| `milk_yeller_user`    | Console-created legacy role                     | Do not use; remove after migration     |
-| `milk_yeller_admin`   | Console-created legacy role                     | Do not use; remove after migration     |
-| Payload administrator | Human login for `/admin`                        | Stored in Payload, not a Postgres role |
-
-The Payload administrator is an application user with an email and password; it is
-not a Neon role. The Next.js/Payload process uses `milk_yeller_runtime` for both
-public requests and authenticated `/admin` operations, while Payload enforces its own
-access control.
-
-Use the database owned by `neondb_owner`. Roles created through Neon's Console, CLI,
-or API inherit `neon_superuser`. The inspected `milk_yeller_user` and
-`milk_yeller_admin` roles therefore cannot be made least-privileged through ordinary
-object grants. Create the runtime identity through SQL on both the production and
-already-existing `develop` branches:
-
-```sql
-CREATE ROLE milk_yeller_runtime
-  LOGIN
-  NOINHERIT
-  NOCREATEDB
-  NOCREATEROLE
-  NOREPLICATION
-  NOBYPASSRLS
-  PASSWORD 'REPLACE_WITH_A_BRANCH_SPECIFIC_RANDOM_PASSWORD';
+```bash
+npm run payload:types
+npm run payload:importmap
+npm run payload -- migrate:create
 ```
 
-Connect to the empty database as `neondb_owner` and set default runtime grants
-before the first Payload migration:
+Commit `payload-types.ts`, the admin import map, and every file in `migrations/`.
+Generated migrations are reviewed like application code; production does not use
+Payload's development schema push.
 
-```sql
--- Replace DATABASE_NAME with the database selected in Neon's Connect dialog.
-REVOKE ALL ON DATABASE "DATABASE_NAME" FROM PUBLIC;
-GRANT CONNECT ON DATABASE "DATABASE_NAME" TO milk_yeller_runtime;
-
-REVOKE ALL ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO milk_yeller_runtime;
-
-ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO milk_yeller_runtime;
-
-ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO milk_yeller_runtime;
-```
-
-After the first migration, grant access to the objects it created:
-
-```sql
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON ALL TABLES IN SCHEMA public
-  TO milk_yeller_runtime;
-
-GRANT USAGE, SELECT
-  ON ALL SEQUENCES IN SCHEMA public
-  TO milk_yeller_runtime;
-```
-
-Do not grant the runtime role database or schema ownership, `CREATE`, `TRUNCATE`, or
-migration privileges. After both environments use the replacement role, remove the
-two unused console-created roles through Neon.
-
-## Safety requirements
-
-- Use a dedicated Neon project, database, or branch for Payload.
-- Run production migrations with the direct `neondb_owner` URL; use the pooled
-  `milk_yeller_runtime` URL at runtime.
-- Create the first administrator before exposing `/admin`.
-- Scope the R2 token to Object Read & Write on `milk-yeller` only.
-- Allow R2 upload CORS only from localhost and the exact production origin.
-- Accept raster web formats; do not permit SVG uploads.
-- Keep RAW files, private originals, and GPS-bearing assets out of the public bucket.
-- Upload directly from the browser with short-lived signed requests because Vercel
-  Functions have a 4.5 MB request-body limit.
-- Public queries must explicitly return published documents; drafts remain private.
-- Commit and run Postgres migrations deliberately instead of mutating production
-  schema during every preview build.
-
-## Migration sequence
-
-1. Create `milk_yeller_runtime` through SQL on the production and development
-   branches, then establish and verify its restricted runtime grants.
-2. Provision the R2 bucket credentials.
-3. Add Payload and its Postgres/R2 adapters.
-4. Create the admin, media, article, gallery, and settings schemas.
-5. Commit the generated database migrations.
-6. Migrate existing MDX and local demo media with a repeatable seed script.
-7. Verify counts, slugs, metadata, image URLs, drafts, RSS, and sitemap.
-8. Switch public reads from the filesystem to Payload.
-9. Keep the old MDX for one release as a rollback snapshot.
+See [VERCEL.md](VERCEL.md) for migration order and [MEDIA.md](MEDIA.md) for R2.

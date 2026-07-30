@@ -11,10 +11,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/photography" },
 };
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
-export default function PhotographyPage() {
-  const galleries = getGalleries();
+export default async function PhotographyPage() {
+  const galleries = await getGalleries();
 
   return (
     <>

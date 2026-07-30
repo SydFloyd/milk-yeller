@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getArticles, getGalleries } from "./content";
+import { getArticles, getGalleries } from "./legacy-content";
 
 describe("content library", () => {
   it("loads articles in reverse chronological order", () => {

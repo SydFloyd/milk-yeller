@@ -1,7 +1,7 @@
 import { getArticles } from "@/lib/content";
 import { siteConfig } from "@/lib/site";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
 function escapeXml(value: string) {
   return value.replace(/[<>&'"]/g, (character) => {
@@ -17,8 +17,9 @@ function escapeXml(value: string) {
   });
 }
 
-export function GET() {
-  const items = getArticles()
+export async function GET() {
+  const articles = await getArticles();
+  const items = articles
     .map(
       (article) => `
     <item>

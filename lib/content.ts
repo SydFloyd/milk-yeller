@@ -1,126 +1,237 @@
-import fs from "node:fs";
-import path from "node:path";
-import matter from "gray-matter";
+import "server-only";
+import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
+import { convertLexicalToPlaintext } from "@payloadcms/richtext-lexical/plaintext";
 import { cache } from "react";
-import { z } from "zod";
+import { getPayload } from "payload";
+import config from "@payload-config";
+import { publishedContentWhere } from "@/cms/access";
+import type {
+  Article as PayloadArticle,
+  Media,
+  PhotoCollection as PayloadPhotoCollection,
+} from "@/payload-types";
+import { mediaUrl } from "@/lib/media";
 
-const contentRoot = path.join(process.cwd(), "content");
-const isoDate = z.preprocess(
-  (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : value),
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in YYYY-MM-DD format"),
-);
-
-const imageSchema = z.object({
-  src: z.string().min(1),
-  alt: z.string().min(1, "Every image needs useful alt text"),
-  width: z.coerce.number().int().positive(),
-  height: z.coerce.number().int().positive(),
-  focalPoint: z.string().optional(),
-});
-
-export const photoSchema = imageSchema.extend({
-  id: z.string().min(1),
-  caption: z.string().optional(),
-  capturedAt: isoDate.optional(),
-  location: z.string().optional(),
-  camera: z.string().optional(),
-  lens: z.string().optional(),
-  focalLength: z.string().optional(),
-  aperture: z.string().optional(),
-  shutterSpeed: z.string().optional(),
-  iso: z.union([z.string(), z.coerce.number()]).optional(),
-  display: z.enum(["wide", "standard", "portrait"]).default("standard"),
-});
-
-const sharedEntrySchema = z.object({
-  title: z.string().min(1),
-  description: z.string().min(1),
-  published: isoDate,
-  updated: isoDate.optional(),
-  tags: z.array(z.string()).default([]),
-  featured: z.boolean().default(false),
-  draft: z.boolean().default(false),
-  sample: z.boolean().default(false),
-});
-
-const articleSchema = sharedEntrySchema.extend({
-  cover: imageSchema.optional(),
-});
-
-const gallerySchema = sharedEntrySchema.extend({
-  location: z.string().optional(),
-  dateRange: z.string().optional(),
-  cover: imageSchema,
-  photos: z.array(photoSchema).min(1),
-});
-
-export type Photo = z.infer<typeof photoSchema>;
-export type ArticleData = z.infer<typeof articleSchema>;
-export type GalleryData = z.infer<typeof gallerySchema>;
-
-export type Article = ArticleData & {
-  slug: string;
-  body: string;
+export type ImageData = {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  focalPoint?: string;
 };
 
-export type Gallery = GalleryData & {
-  slug: string;
-  body: string;
+export type Photo = ImageData & {
+  id: string;
+  caption?: string;
+  capturedAt?: string;
+  location?: string;
+  camera?: string;
+  lens?: string;
+  focalLength?: string;
+  aperture?: string;
+  shutterSpeed?: string;
+  iso?: string;
+  display: "wide" | "standard" | "portrait";
 };
 
-function listContentFiles(collection: "writing" | "photography") {
-  const directory = path.join(contentRoot, collection);
+export type Article = {
+  slug: string;
+  title: string;
+  description: string;
+  published: string;
+  updated?: string;
+  tags: string[];
+  featured: boolean;
+  sample: boolean;
+  cover?: ImageData;
+  body: PayloadArticle["body"];
+  bodyText: string;
+};
 
-  return fs
-    .readdirSync(directory)
-    .filter((file) => /\.mdx?$/.test(file))
-    .sort();
+export type Gallery = {
+  slug: string;
+  title: string;
+  description: string;
+  published: string;
+  updated?: string;
+  tags: string[];
+  featured: boolean;
+  sample: boolean;
+  location?: string;
+  dateRange?: string;
+  cover: ImageData;
+  introduction?: PayloadPhotoCollection["introduction"];
+  photos: Photo[];
+};
+
+function dateOnly(value?: string | null) {
+  return value ? value.slice(0, 10) : undefined;
 }
 
-function readContentFile<T>(
-  collection: "writing" | "photography",
-  file: string,
-  schema: z.ZodType<T>,
-) {
-  const fullPath = path.join(contentRoot, collection, file);
-  const source = fs.readFileSync(fullPath, "utf8");
-  const parsed = matter(source);
-  const result = schema.safeParse(parsed.data);
+function populatedMedia(value: number | Media | null | undefined): Media | undefined {
+  return typeof value === "object" && value !== null ? value : undefined;
+}
 
-  if (!result.success) {
-    const details = z.prettifyError(result.error);
-    throw new Error(`Invalid frontmatter in ${collection}/${file}\n${details}`);
-  }
+function imageFromMedia(media: Media, altOverride?: string | null): ImageData {
+  const fallbackSource = media.legacyPath ? mediaUrl(media.legacyPath) : "";
 
   return {
-    ...result.data,
-    slug: file.replace(/\.mdx?$/, ""),
-    body: parsed.content.trim(),
+    src: media.url ?? fallbackSource,
+    alt: altOverride?.trim() || media.alt,
+    width: media.width ?? 1600,
+    height: media.height ?? 1200,
+    focalPoint:
+      typeof media.focalX === "number" && typeof media.focalY === "number"
+        ? `${media.focalX}% ${media.focalY}%`
+        : undefined,
   };
 }
 
-function isPublishable(entry: { draft: boolean }) {
-  return process.env.NODE_ENV !== "production" || !entry.draft;
+function tagsFromRows(rows: { value: string; id?: string | null }[] | null | undefined) {
+  return rows?.map(({ value }) => value).filter(Boolean) ?? [];
 }
 
-export const getArticles = cache(() =>
-  listContentFiles("writing")
-    .map((file) => readContentFile("writing", file, articleSchema) as Article)
-    .filter(isPublishable)
-    .sort((a, b) => b.published.localeCompare(a.published)),
-);
+function normalizeArticle(document: PayloadArticle): Article {
+  const cover = populatedMedia(document.cover);
 
-export const getGalleries = cache(() =>
-  listContentFiles("photography")
-    .map((file) => readContentFile("photography", file, gallerySchema) as Gallery)
-    .filter(isPublishable)
-    .sort((a, b) => b.published.localeCompare(a.published)),
-);
-
-export function getArticle(slug: string) {
-  return getArticles().find((article) => article.slug === slug);
+  return {
+    slug: document.slug,
+    title: document.title,
+    description: document.description,
+    published: dateOnly(document.publishedAt) ?? document.publishedAt,
+    updated: dateOnly(document.updatedAt),
+    tags: tagsFromRows(document.tags),
+    featured: Boolean(document.featured),
+    sample: Boolean(document.sample),
+    cover: cover ? imageFromMedia(cover) : undefined,
+    body: document.body,
+    bodyText: convertLexicalToPlaintext({
+      data: document.body as SerializedEditorState,
+    }),
+  };
 }
 
-export function getGallery(slug: string) {
-  return getGalleries().find((gallery) => gallery.slug === slug);
+function normalizeGallery(document: PayloadPhotoCollection): Gallery | undefined {
+  const cover = populatedMedia(document.cover);
+
+  if (!cover) {
+    return undefined;
+  }
+
+  const photos = document.photos.flatMap((row): Photo[] => {
+    const media = populatedMedia(row.image);
+
+    if (!media) {
+      return [];
+    }
+
+    return [
+      {
+        id: String(media.id),
+        ...imageFromMedia(media, row.altOverride),
+        caption: row.captionOverride?.trim() || media.caption || undefined,
+        capturedAt: dateOnly(media.capturedAt),
+        location: media.location ?? undefined,
+        camera: media.camera ?? undefined,
+        lens: media.lens ?? undefined,
+        focalLength: media.focalLength ?? undefined,
+        aperture: media.aperture ?? undefined,
+        shutterSpeed: media.shutterSpeed ?? undefined,
+        iso: media.iso ?? undefined,
+        display: row.display,
+      },
+    ];
+  });
+
+  return {
+    slug: document.slug,
+    title: document.title,
+    description: document.description,
+    published: dateOnly(document.publishedAt) ?? document.publishedAt,
+    updated: dateOnly(document.updatedAt),
+    tags: tagsFromRows(document.tags),
+    featured: Boolean(document.featured),
+    sample: Boolean(document.sample),
+    location: document.location ?? undefined,
+    dateRange: document.dateRange ?? undefined,
+    cover: imageFromMedia(cover),
+    introduction: document.introduction ?? undefined,
+    photos,
+  };
 }
+
+const payloadClient = cache(() => getPayload({ config }));
+
+export const getArticles = cache(async () => {
+  const payload = await payloadClient();
+  const result = await payload.find({
+    collection: "articles",
+    depth: 2,
+    overrideAccess: true,
+    pagination: false,
+    sort: "-publishedAt",
+    where: publishedContentWhere(),
+  });
+
+  return result.docs.map(normalizeArticle);
+});
+
+export const getGalleries = cache(async () => {
+  const payload = await payloadClient();
+  const result = await payload.find({
+    collection: "photo-collections",
+    depth: 2,
+    overrideAccess: true,
+    pagination: false,
+    sort: "-publishedAt",
+    where: publishedContentWhere(),
+  });
+
+  return result.docs
+    .map(normalizeGallery)
+    .filter((gallery): gallery is Gallery => Boolean(gallery));
+});
+
+export const getArticle = cache(async (slug: string) => {
+  const payload = await payloadClient();
+  const result = await payload.find({
+    collection: "articles",
+    depth: 2,
+    limit: 1,
+    overrideAccess: true,
+    where: {
+      and: [
+        {
+          slug: {
+            equals: slug,
+          },
+        },
+        publishedContentWhere(),
+      ],
+    },
+  });
+
+  return result.docs[0] ? normalizeArticle(result.docs[0]) : undefined;
+});
+
+export const getGallery = cache(async (slug: string) => {
+  const payload = await payloadClient();
+  const result = await payload.find({
+    collection: "photo-collections",
+    depth: 2,
+    limit: 1,
+    overrideAccess: true,
+    where: {
+      and: [
+        {
+          slug: {
+            equals: slug,
+          },
+        },
+        publishedContentWhere(),
+      ],
+    },
+  });
+
+  return result.docs[0] ? normalizeGallery(result.docs[0]) : undefined;
+});

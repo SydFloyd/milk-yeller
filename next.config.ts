@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withPayload } from "@payloadcms/next/withPayload";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
@@ -35,18 +36,18 @@ const nextConfig: NextConfig = {
         source: "/rss.xml",
         headers: [
           { key: "Content-Type", value: "application/rss+xml; charset=utf-8" },
-          { key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400" },
+          { key: "Cache-Control", value: "no-store" },
         ],
       },
       {
         source: "/sitemap.xml",
         headers: [
           { key: "Content-Type", value: "application/xml; charset=utf-8" },
-          { key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400" },
+          { key: "Cache-Control", value: "no-store" },
         ],
       },
     ];
   },
 };
 
-export default nextConfig;
+export default withPayload(nextConfig);

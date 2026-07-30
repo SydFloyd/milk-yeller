@@ -11,6 +11,12 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
+    "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
+    "payload:types": "npm run payload -- generate:types",
+    "payload:importmap": "npm run payload -- generate:importmap",
+    "payload:migrate": "npm run payload -- migrate",
+    "payload:seed": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/seed-payload.ts",
+    "payload:create-admin": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/create-admin.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run lib",
@@ -21,13 +27,25 @@
     "media:optimize": "node scripts/optimize-images.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1099.0",
+    "@aws-sdk/lib-storage": "3.1099.0",
     "@fontsource-variable/eb-garamond": "5.3.0",
+    "@payloadcms/db-postgres": "3.86.0",
+    "@payloadcms/next": "3.86.0",
+    "@payloadcms/richtext-lexical": "3.86.0",
+    "@payloadcms/storage-s3": "3.86.0",
+    "@payloadcms/ui": "3.86.0",
+    "cross-env": "7.0.3",
+    "graphql": "16.11.0",
     "gray-matter": "4.0.3",
     "next": "16.2.12",
     "next-mdx-remote": "6.0.0",
+    "payload": "3.86.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "remark-gfm": "4.0.1",
+    "server-only": "0.0.1",
+    "sharp": "0.35.3",
     "zod": "4.4.3"
   },
   "devDependencies": {
@@ -39,11 +57,12 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.2.12",
     "prettier": "3.9.6",
-    "sharp": "0.35.3",
+    "tsx": "4.20.6",
     "typescript": "6.0.3",
     "vitest": "4.1.10"
   },
   "overrides": {
+    "dompurify": "3.4.12",
     "postcss": "8.5.24",
     "sharp": "0.35.3"
   }

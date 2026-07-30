@@ -12,9 +12,8 @@
 next-env.d.ts
 
 # local environment values
-.env
-.env.local
-.env.*.local
+.env*
+!.env.example
 
 # test output
 /coverage
