@@ -3,25 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EntryLabel } from "@/components/entry-label";
 import { PhotoImage } from "@/components/photo-image";
-import { RenderMdx } from "@/components/render-mdx";
+import { RenderRichText } from "@/components/render-rich-text";
 import { formatDate, readingTime } from "@/lib/format";
-import { getArticle, getArticles } from "@/lib/content";
+import { getArticle } from "@/lib/content";
 import { mediaUrl } from "@/lib/media";
 
 type ArticlePageProps = {
   params: Promise<{ slug: string }>;
 };
 
-export const dynamic = "force-static";
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return getArticles().map((article) => ({ slug: article.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const article = getArticle(slug);
+  const article = await getArticle(slug);
 
   if (!article) {
     return {};
@@ -53,7 +48,7 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
-  const article = getArticle(slug);
+  const article = await getArticle(slug);
 
   if (!article) {
     notFound();
@@ -72,7 +67,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           <p>
             <time dateTime={article.published}>{formatDate(article.published)}</time>
           </p>
-          <p>{readingTime(article.body)} minute read</p>
+          <p>{readingTime(article.bodyText)} minute read</p>
         </div>
       </header>
 
@@ -90,7 +85,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       )}
 
       <div className="prose essay-body">
-        <RenderMdx source={article.body} />
+        <RenderRichText data={article.body} />
       </div>
     </article>
   );

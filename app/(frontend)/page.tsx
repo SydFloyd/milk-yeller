@@ -5,11 +5,10 @@ import { PhotoImage } from "@/components/photo-image";
 import { formatDate, readingTime } from "@/lib/format";
 import { getArticles, getGalleries } from "@/lib/content";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const galleries = getGalleries();
-  const articles = getArticles();
+export default async function HomePage() {
+  const [galleries, articles] = await Promise.all([getGalleries(), getArticles()]);
   const featuredGallery = galleries.find((gallery) => gallery.featured) ?? galleries[0];
 
   return (
@@ -107,7 +106,9 @@ export default function HomePage() {
                 </h3>
                 <p>{article.description}</p>
               </div>
-              <p className="writing-row__meta">{readingTime(article.body)} min read</p>
+              <p className="writing-row__meta">
+                {readingTime(article.bodyText)} min read
+              </p>
             </article>
           ))}
         </div>

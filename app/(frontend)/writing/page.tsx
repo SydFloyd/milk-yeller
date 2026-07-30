@@ -9,10 +9,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/writing" },
 };
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
-export default function WritingPage() {
-  const articles = getArticles();
+export default async function WritingPage() {
+  const articles = await getArticles();
 
   return (
     <>
@@ -30,7 +30,7 @@ export default function WritingPage() {
           <article className="writing-index__entry" key={article.slug}>
             <div className="writing-index__meta">
               <time dateTime={article.published}>{formatDate(article.published)}</time>
-              <span>{readingTime(article.body)} min read</span>
+              <span>{readingTime(article.bodyText)} min read</span>
               {article.sample && <span>Sample essay</span>}
             </div>
             <div>

@@ -8,3 +8,8 @@ out
 node_modules
 public/media/generated
 package-lock.json
+
+# Payload-generated files
+app/(payload)/admin/importMap.js
+migrations
+payload-types.ts

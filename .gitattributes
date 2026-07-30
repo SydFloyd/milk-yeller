@@ -2,3 +2,4 @@
 *.png binary
 *.webp binary
 *.woff2 binary
+migrations/*.ts whitespace=-blank-at-eol,-space-before-tab

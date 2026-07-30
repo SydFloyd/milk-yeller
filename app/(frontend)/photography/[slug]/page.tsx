@@ -3,25 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EntryLabel } from "@/components/entry-label";
 import { GallerySequence } from "@/components/gallery-sequence";
-import { RenderMdx } from "@/components/render-mdx";
+import { RenderRichText } from "@/components/render-rich-text";
 import { formatDate } from "@/lib/format";
-import { getGalleries, getGallery } from "@/lib/content";
+import { getGallery } from "@/lib/content";
 import { mediaUrl } from "@/lib/media";
 
 type GalleryPageProps = {
   params: Promise<{ slug: string }>;
 };
 
-export const dynamic = "force-static";
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return getGalleries().map((gallery) => ({ slug: gallery.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: GalleryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const gallery = getGallery(slug);
+  const gallery = await getGallery(slug);
 
   if (!gallery) {
     return {};
@@ -50,7 +45,7 @@ export async function generateMetadata({ params }: GalleryPageProps): Promise<Me
 
 export default async function GalleryPage({ params }: GalleryPageProps) {
   const { slug } = await params;
-  const gallery = getGallery(slug);
+  const gallery = await getGallery(slug);
 
   if (!gallery) {
     notFound();
@@ -78,9 +73,9 @@ export default async function GalleryPage({ params }: GalleryPageProps) {
         </div>
       </header>
 
-      {gallery.body && (
+      {gallery.introduction && (
         <div className="prose collection-introduction">
-          <RenderMdx source={gallery.body} />
+          <RenderRichText data={gallery.introduction} />
         </div>
       )}
 

@@ -9,17 +9,18 @@ export const metadata: Metadata = {
   alternates: { canonical: "/archive" },
 };
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
-export default function ArchivePage() {
+export default async function ArchivePage() {
+  const [articles, galleries] = await Promise.all([getArticles(), getGalleries()]);
   const entries = [
-    ...getArticles().map((article) => ({
+    ...articles.map((article) => ({
       title: article.title,
       date: article.published,
       href: `/writing/${article.slug}`,
       kind: "Essay",
     })),
-    ...getGalleries().map((gallery) => ({
+    ...galleries.map((gallery) => ({
       title: gallery.title,
       date: gallery.published,
       href: `/photography/${gallery.slug}`,
