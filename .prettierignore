@@ -1,6 +1,8 @@
 .next
+.vercel
 .open-next
 .vinext
+.wrangler
 dist
 out
 node_modules

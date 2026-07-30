@@ -7,8 +7,10 @@ export default defineConfig([
   ...nextTypescript,
   globalIgnores([
     ".next/**",
+    ".vercel/**",
     ".open-next/**",
     ".vinext/**",
+    ".wrangler/**",
     ".artifacts/**",
     "dist/**",
     "out/**",

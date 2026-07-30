@@ -5,15 +5,12 @@
   "type": "module",
   "description": "A quiet portfolio and journal for photography and writing.",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "24.x"
   },
   "scripts": {
-    "dev": "node scripts/clean-next-output.mjs && next dev --webpack",
-    "build": "vinext build && node scripts/prepare-sites-output.mjs",
-    "build:next": "node scripts/clean-next-output.mjs && next build --webpack",
-    "build:cloudflare": "npm run build",
-    "preview:cloudflare": "npm run build && wrangler dev --config dist/server/wrangler.json",
-    "deploy:cloudflare": "vinext-cloudflare deploy --config dist/server/wrangler.json",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run lib",
@@ -25,35 +22,26 @@
   },
   "dependencies": {
     "@fontsource-variable/eb-garamond": "5.3.0",
-    "@vinext/cloudflare": "1.0.0-beta.4",
     "gray-matter": "4.0.3",
     "next": "16.2.12",
     "next-mdx-remote": "6.0.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "react-server-dom-webpack": "19.2.8",
     "remark-gfm": "4.0.1",
-    "vinext": "1.0.0-beta.4",
     "zod": "4.4.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",
-    "@cloudflare/vite-plugin": "1.47.0",
-    "@mdx-js/rollup": "3.1.1",
     "@playwright/test": "1.62.0",
     "@types/node": "26.1.2",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "6.0.4",
-    "@vitejs/plugin-rsc": "0.5.32",
     "eslint": "9.39.5",
     "eslint-config-next": "16.2.12",
     "prettier": "3.9.6",
     "sharp": "0.35.3",
     "typescript": "6.0.3",
-    "vite": "8.1.5",
-    "vitest": "4.1.10",
-    "wrangler": "4.114.0"
+    "vitest": "4.1.10"
   },
   "overrides": {
     "postcss": "8.5.24",

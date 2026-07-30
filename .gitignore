@@ -1,8 +1,9 @@
 # dependencies
 /node_modules
 
-# Next.js / OpenNext
+# Next.js / Vercel
 /.next
+/.vercel
 /.open-next
 /.vinext
 /.wrangler
