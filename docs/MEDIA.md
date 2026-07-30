@@ -40,12 +40,10 @@ Set these values for builds after the custom domains are active:
 
 ```dotenv
 NEXT_PUBLIC_MEDIA_BASE_URL=https://media.milk-yeller.com
-NEXT_PUBLIC_IMAGE_TRANSFORM_URL=https://milk-yeller.com/cdn-cgi/image
 ```
 
-The first value moves all relative content URLs to R2. The second makes the image
-component request a bounded responsive set through Cloudflare Image Transformations,
-using automatic format selection and removing metadata from derivatives.
+This moves all relative content URLs to R2. Vercel's native Next.js image optimizer
+generates the responsive AVIF/WebP variants used by the public site.
 
 ## Export policy
 
@@ -55,6 +53,10 @@ using automatic format selection and removing metadata from derivatives.
 - Record visitor-facing metadata explicitly in Markdown instead of reading EXIF at
   runtime.
 - Give objects long immutable cache headers; change the filename when pixels change.
+
+The planned Payload admin uses direct, signed browser uploads to this same bucket.
+That avoids routing full-resolution uploads through a Vercel Function and keeps R2
+credentials on the server.
 
 The local `npm run media:optimize` command converts source PNG/JPEG/TIFF files in
 `public/media/generated/` to metadata-free WebP demo assets. For personal work, export

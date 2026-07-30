@@ -2,11 +2,11 @@
 
 An editorial photography portfolio and journal for
 [milk-yeller.com](https://milk-yeller.com). The published site is read-only and the
-source of truth is Markdown in Git—there is no runtime database or CMS to maintain.
+current source of truth is Markdown in Git.
 
 ## Local development
 
-Requirements: Node.js 22.12 or newer and npm.
+Requirements: Node.js 24 and npm.
 
 ```bash
 npm install
@@ -19,7 +19,6 @@ Before publishing:
 
 ```bash
 npm run check
-npm run build:cloudflare
 ```
 
 ## Editing the site
@@ -44,12 +43,14 @@ portfolio. Their prompt set and provenance are recorded in
 - Next.js App Router with React Server Components
 - MDX parsed at build time and validated with Zod
 - Self-hosted variable EB Garamond
-- Prerendered vinext output for Cloudflare Workers
+- Native Next.js deployment on Vercel
 - RSS, sitemap, Open Graph metadata, and responsive image handling
-
-Neon is intentionally not used. A database would add credentials, migrations, runtime
-queries, and an admin surface without benefiting a single-author read-only site.
 
 For a growing library, published web masters belong in Cloudflare R2 behind
 `media.milk-yeller.com`; only Markdown and small design assets belong in Git. See
 [docs/MEDIA.md](docs/MEDIA.md).
+
+The planned editing upgrade is a Payload CMS admin backed by a dedicated Neon
+Postgres database and the R2 media bucket. Until that migration is completed, keep
+editing the existing MDX files. See [docs/ADMIN-CMS.md](docs/ADMIN-CMS.md) and
+[docs/VERCEL.md](docs/VERCEL.md).

@@ -23,14 +23,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
-  "exclude": [
-    "node_modules",
-    ".artifacts",
-    ".next",
-    ".open-next",
-    ".vinext",
-    ".wrangler",
-    "dist",
-    "out"
-  ]
+  "exclude": ["node_modules", ".artifacts", ".next", ".vercel"]
 }
