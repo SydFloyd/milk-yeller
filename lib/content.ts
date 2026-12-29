@@ -1,16 +1,8 @@
 import "server-only";
-import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
-import { convertLexicalToPlaintext } from "@payloadcms/richtext-lexical/plaintext";
 import { cache } from "react";
-import { getPayload } from "payload";
-import config from "@payload-config";
-import { publishedContentWhere } from "@/cms/access";
-import type {
-  Article as PayloadArticle,
-  Media,
-  PhotoCollection as PayloadPhotoCollection,
-} from "@/payload-types";
-import { mediaUrl } from "@/lib/media";
+import { query } from "./db";
+import { mediaSource, type MediaRow } from "./media";
+import { richTextToPlaintext, type RichText } from "./rich-text";
 
 export type ImageData = {
   src: string;
@@ -34,7 +26,7 @@ export type Photo = ImageData & {
   display: "wide" | "standard" | "portrait";
 };
 
-export type Article = {
+type Entry = {
   slug: string;
   title: string;
   description: string;
@@ -43,195 +35,124 @@ export type Article = {
   tags: string[];
   featured: boolean;
   sample: boolean;
+};
+
+export type Article = Entry & {
   cover?: ImageData;
-  body: PayloadArticle["body"];
+  body: RichText;
   bodyText: string;
 };
 
-export type Gallery = {
-  slug: string;
-  title: string;
-  description: string;
-  published: string;
-  updated?: string;
-  tags: string[];
-  featured: boolean;
-  sample: boolean;
+export type Gallery = Entry & {
   location?: string;
   dateRange?: string;
   cover: ImageData;
-  introduction?: PayloadPhotoCollection["introduction"];
+  introduction?: RichText;
   photos: Photo[];
 };
 
-function dateOnly(value?: string | null) {
-  return value ? value.slice(0, 10) : undefined;
-}
+type EntryRow = Omit<Entry, "published" | "updated"> & {
+  published_at: Date;
+  updated_at: Date;
+  cover: MediaRow | null;
+};
+type GalleryRow = EntryRow & {
+  cover: MediaRow;
+  location: string | null;
+  date_range: string | null;
+  introduction: RichText | null;
+  photos: {
+    id: string;
+    image: MediaRow;
+    display: Photo["display"];
+    caption_override: string | null;
+    alt_override: string | null;
+  }[];
+};
 
-function populatedMedia(value: number | Media | null | undefined): Media | undefined {
-  return typeof value === "object" && value !== null ? value : undefined;
-}
-
-function imageFromMedia(media: Media, altOverride?: string | null): ImageData {
-  const fallbackSource = media.legacyPath ? mediaUrl(media.legacyPath) : "";
-
+function imageFromMedia(media: MediaRow, altOverride?: string | null): ImageData {
   return {
-    src: media.url ?? fallbackSource,
+    src: mediaSource(media),
     alt: altOverride?.trim() || media.alt,
-    width: media.width ?? 1600,
-    height: media.height ?? 1200,
+    width: Number(media.width) || 1600,
+    height: Number(media.height) || 1200,
     focalPoint:
-      typeof media.focalX === "number" && typeof media.focalY === "number"
-        ? `${media.focalX}% ${media.focalY}%`
+      media.focal_x != null && media.focal_y != null
+        ? `${media.focal_x}% ${media.focal_y}%`
         : undefined,
   };
 }
 
-function tagsFromRows(rows: { value: string; id?: string | null }[] | null | undefined) {
-  return rows?.map(({ value }) => value).filter(Boolean) ?? [];
-}
-
-function normalizeArticle(document: PayloadArticle): Article {
-  const cover = populatedMedia(document.cover);
-
+function entry(row: EntryRow): Entry {
   return {
-    slug: document.slug,
-    title: document.title,
-    description: document.description,
-    published: dateOnly(document.publishedAt) ?? document.publishedAt,
-    updated: dateOnly(document.updatedAt),
-    tags: tagsFromRows(document.tags),
-    featured: Boolean(document.featured),
-    sample: Boolean(document.sample),
-    cover: cover ? imageFromMedia(cover) : undefined,
-    body: document.body,
-    bodyText: convertLexicalToPlaintext({
-      data: document.body as SerializedEditorState,
-    }),
+    slug: row.slug,
+    title: row.title,
+    description: row.description ?? "",
+    published: row.published_at.toISOString().slice(0, 10),
+    updated: row.updated_at.toISOString().slice(0, 10),
+    tags: row.tags.filter(Boolean),
+    featured: Boolean(row.featured),
+    sample: Boolean(row.sample),
   };
 }
 
-function normalizeGallery(document: PayloadPhotoCollection): Gallery | undefined {
-  const cover = populatedMedia(document.cover);
+const publication = `WHERE e._status = 'published' AND e.published_at <= NOW()
+  AND ($1::varchar IS NULL OR e.slug = $1)
+  ORDER BY e.published_at DESC, e.id DESC`;
 
-  if (!cover) {
-    return undefined;
-  }
-
-  const photos = document.photos.flatMap((row): Photo[] => {
-    const media = populatedMedia(row.image);
-
-    if (!media) {
-      return [];
-    }
-
-    return [
-      {
-        id: String(media.id),
-        ...imageFromMedia(media, row.altOverride),
-        caption: row.captionOverride?.trim() || media.caption || undefined,
-        capturedAt: dateOnly(media.capturedAt),
-        location: media.location ?? undefined,
-        camera: media.camera ?? undefined,
-        lens: media.lens ?? undefined,
-        focalLength: media.focalLength ?? undefined,
-        aperture: media.aperture ?? undefined,
-        shutterSpeed: media.shutterSpeed ?? undefined,
-        iso: media.iso ?? undefined,
-        display: row.display,
-      },
-    ];
-  });
-
-  return {
-    slug: document.slug,
-    title: document.title,
-    description: document.description,
-    published: dateOnly(document.publishedAt) ?? document.publishedAt,
-    updated: dateOnly(document.updatedAt),
-    tags: tagsFromRows(document.tags),
-    featured: Boolean(document.featured),
-    sample: Boolean(document.sample),
-    location: document.location ?? undefined,
-    dateRange: document.dateRange ?? undefined,
-    cover: imageFromMedia(cover),
-    introduction: document.introduction ?? undefined,
-    photos,
-  };
+async function articles(slug: string | null): Promise<Article[]> {
+  const rows = await query<EntryRow & { body: RichText }>(
+    `SELECT e.*, to_jsonb(m) AS cover,
+      ARRAY(SELECT value FROM articles_tags WHERE _parent_id = e.id ORDER BY _order) AS tags
+     FROM articles e LEFT JOIN media m ON m.id = e.cover_id
+     ${publication}`,
+    [slug],
+  );
+  return rows.map((row) => ({
+    ...entry(row),
+    cover: row.cover ? imageFromMedia(row.cover) : undefined,
+    body: row.body,
+    bodyText: richTextToPlaintext(row.body),
+  }));
 }
 
-const payloadClient = cache(() => getPayload({ config }));
+async function galleries(slug: string | null): Promise<Gallery[]> {
+  const rows = await query<GalleryRow>(
+    `SELECT e.*, to_jsonb(m) AS cover,
+      ARRAY(SELECT value FROM photo_collections_tags WHERE _parent_id = e.id ORDER BY _order) AS tags,
+      COALESCE((SELECT jsonb_agg(to_jsonb(p) || jsonb_build_object('image', to_jsonb(i)) ORDER BY p._order)
+        FROM photo_collections_photos p JOIN media i ON i.id = p.image_id
+        WHERE p._parent_id = e.id), '[]'::jsonb) AS photos
+     FROM photo_collections e JOIN media m ON m.id = e.cover_id
+     ${publication}`,
+    [slug],
+  );
+  return rows.map((row) => ({
+    ...entry(row),
+    cover: imageFromMedia(row.cover),
+    location: row.location ?? undefined,
+    dateRange: row.date_range ?? undefined,
+    introduction: row.introduction ?? undefined,
+    photos: row.photos.map(({ id, image, display, caption_override, alt_override }) => ({
+      id,
+      ...imageFromMedia(image, alt_override),
+      caption: caption_override?.trim() || image.caption || undefined,
+      capturedAt: image.captured_at
+        ? new Date(image.captured_at).toISOString().slice(0, 10)
+        : undefined,
+      location: image.location ?? undefined,
+      camera: image.camera ?? undefined,
+      lens: image.lens ?? undefined,
+      focalLength: image.focal_length ?? undefined,
+      aperture: image.aperture ?? undefined,
+      shutterSpeed: image.shutter_speed ?? undefined,
+      iso: image.iso ?? undefined,
+      display: display ?? "standard",
+    })),
+  }));
+}
 
-export const getArticles = cache(async () => {
-  const payload = await payloadClient();
-  const result = await payload.find({
-    collection: "articles",
-    depth: 2,
-    overrideAccess: true,
-    pagination: false,
-    sort: "-publishedAt",
-    where: publishedContentWhere(),
-  });
-
-  return result.docs.map(normalizeArticle);
-});
-
-export const getGalleries = cache(async () => {
-  const payload = await payloadClient();
-  const result = await payload.find({
-    collection: "photo-collections",
-    depth: 2,
-    overrideAccess: true,
-    pagination: false,
-    sort: "-publishedAt",
-    where: publishedContentWhere(),
-  });
-
-  return result.docs
-    .map(normalizeGallery)
-    .filter((gallery): gallery is Gallery => Boolean(gallery));
-});
-
-export const getArticle = cache(async (slug: string) => {
-  const payload = await payloadClient();
-  const result = await payload.find({
-    collection: "articles",
-    depth: 2,
-    limit: 1,
-    overrideAccess: true,
-    where: {
-      and: [
-        {
-          slug: {
-            equals: slug,
-          },
-        },
-        publishedContentWhere(),
-      ],
-    },
-  });
-
-  return result.docs[0] ? normalizeArticle(result.docs[0]) : undefined;
-});
-
-export const getGallery = cache(async (slug: string) => {
-  const payload = await payloadClient();
-  const result = await payload.find({
-    collection: "photo-collections",
-    depth: 2,
-    limit: 1,
-    overrideAccess: true,
-    where: {
-      and: [
-        {
-          slug: {
-            equals: slug,
-          },
-        },
-        publishedContentWhere(),
-      ],
-    },
-  });
-
-  return result.docs[0] ? normalizeGallery(result.docs[0]) : undefined;
-});
+export const getArticles = cache(() => articles(null));
+export const getGalleries = cache(() => galleries(null));
+export const getArticle = cache(async (slug: string) => (await articles(slug)).at(0));
+export const getGallery = cache(async (slug: string) => (await galleries(slug)).at(0));

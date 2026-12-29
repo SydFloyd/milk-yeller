@@ -1,11 +1,7 @@
-import Image from "next/image";
+import type { ImageData } from "@/lib/content";
 import { mediaUrl } from "@/lib/media";
 
-type PhotoImageProps = {
-  src: string;
-  alt: string;
-  width: number;
-  height: number;
+type PhotoImageProps = ImageData & {
   sizes?: string;
   priority?: boolean;
   className?: string;
@@ -16,21 +12,22 @@ export function PhotoImage({
   alt,
   width,
   height,
-  sizes = "(max-width: 720px) 100vw, 85vw",
   priority = false,
   className,
+  focalPoint,
 }: PhotoImageProps) {
   return (
-    <Image
+    // R2 serves the authored image directly.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
       className={className}
       src={mediaUrl(src)}
       alt={alt}
       width={width}
       height={height}
-      sizes={sizes}
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
-      quality={90}
+      style={focalPoint ? { objectPosition: focalPoint } : undefined}
     />
   );
 }

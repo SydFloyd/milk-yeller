@@ -37,6 +37,6 @@ Scene prompts:
 The untouched generated PNG sources remain in Codex's generated-image store; the
 project consumes only the optimized WebP copies.
 
-The local WebP copies remain the repeatable import source. Public fallback copies use
-the same `generated/<filename>` keys at `media.milk-yeller.com`; the Payload seed
-creates Media records and uploads its managed copies under `media/`.
+The local WebP copies remain in `public/media/generated/`. Public fallback copies use
+the same `generated/<filename>` keys at `media.milk-yeller.com`. Managed images
+live under `media/` in the R2 bucket.

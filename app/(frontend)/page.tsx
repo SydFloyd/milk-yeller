@@ -32,6 +32,7 @@ export default async function HomePage() {
           >
             <PhotoImage
               src={featuredGallery.cover.src}
+              focalPoint={featuredGallery.cover.focalPoint}
               alt={featuredGallery.cover.alt}
               width={featuredGallery.cover.width}
               height={featuredGallery.cover.height}
@@ -66,6 +67,7 @@ export default async function HomePage() {
               >
                 <PhotoImage
                   src={gallery.cover.src}
+                  focalPoint={gallery.cover.focalPoint}
                   alt={gallery.cover.alt}
                   width={gallery.cover.width}
                   height={gallery.cover.height}

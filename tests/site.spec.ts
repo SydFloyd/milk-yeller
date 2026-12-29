@@ -54,32 +54,16 @@ test("gallery images retain meaningful alternative text", async ({ page }) => {
   }
 });
 
-test("admin opens the first-user setup without exposing user records", async ({
+test("admin redirects visitors to sign-in and keeps all records private", async ({
   page,
   request,
 }) => {
-  test.setTimeout(90_000);
   await page.goto("/admin");
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome" })).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(page.getByText("To begin, create your first user.")).toBeVisible();
-
-  const usersResponse = await request.get("/api/users");
-  expect(usersResponse.status()).toBe(403);
-
-  const mediaResponse = await request.get("/api/media");
-  expect(mediaResponse.status()).toBe(403);
-});
-
-test("public API only returns published content", async ({ request }) => {
-  const response = await request.get("/api/articles?limit=100");
-  expect(response.ok()).toBe(true);
-
-  const body = (await response.json()) as {
-    docs: Array<{ _status?: string; slug?: string }>;
-  };
-
-  expect(body.docs.length).toBeGreaterThan(0);
-  expect(body.docs.every((document) => document._status === "published")).toBe(true);
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  for (const section of ["articles", "collections", "media"]) {
+    const response = await request.get("/api/admin/" + section);
+    expect(response.status()).toBe(401);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
 });

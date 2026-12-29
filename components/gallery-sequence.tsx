@@ -12,6 +12,7 @@ export function GallerySequence({ photos }: { photos: Photo[] }) {
         >
           <PhotoImage
             src={photo.src}
+            focalPoint={photo.focalPoint}
             alt={photo.alt}
             width={photo.width}
             height={photo.height}

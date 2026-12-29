@@ -75,6 +75,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <figure className="essay-cover">
           <PhotoImage
             src={article.cover.src}
+            focalPoint={article.cover.focalPoint}
             alt={article.cover.alt}
             width={article.cover.width}
             height={article.cover.height}

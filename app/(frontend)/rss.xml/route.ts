@@ -24,7 +24,7 @@ export async function GET() {
       (article) => `
     <item>
       <title>${escapeXml(article.title)}</title>
-      <description>${escapeXml(article.description)}</description>
+      <description>${escapeXml(article.description || article.bodyText.slice(0, 280))}</description>
       <link>${siteConfig.url}/writing/${article.slug}</link>
       <guid isPermaLink="true">${siteConfig.url}/writing/${article.slug}</guid>
       <pubDate>${new Date(`${article.published}T00:00:00Z`).toUTCString()}</pubDate>
@@ -45,7 +45,7 @@ export async function GET() {
   return new Response(xml, {
     headers: {
       "Content-Type": "application/rss+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=86400",
+      "Cache-Control": "no-store",
     },
   });
 }

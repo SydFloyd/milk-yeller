@@ -36,6 +36,7 @@ export default async function PhotographyPage() {
             >
               <PhotoImage
                 src={gallery.cover.src}
+                focalPoint={gallery.cover.focalPoint}
                 alt={gallery.cover.alt}
                 width={gallery.cover.width}
                 height={gallery.cover.height}

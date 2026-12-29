@@ -1,0 +1,31 @@
+{
+  "name": "milk-yeller",
+  "compatibility_date": "2026-09-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "worker.ts",
+  "assets": {
+    "directory": "dist/client",
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+  },
+  "workers_dev": true,
+  "r2_buckets": [{ "binding": "MEDIA_BUCKET", "bucket_name": "milk-yeller" }],
+  "vars": {
+    "NEXT_PUBLIC_SERVER_URL": "https://milk-yeller.com",
+    "R2_PUBLIC_URL": "https://media.milk-yeller.com",
+    "NEXT_PUBLIC_MEDIA_BASE_URL": "https://media.milk-yeller.com",
+  },
+  "env": {
+    "production": {
+      "name": "milk-yeller",
+      "workers_dev": true,
+      "r2_buckets": [{ "binding": "MEDIA_BUCKET", "bucket_name": "milk-yeller" }],
+      "vars": {
+        "NEXT_PUBLIC_SERVER_URL": "https://milk-yeller.com",
+        "R2_PUBLIC_URL": "https://media.milk-yeller.com",
+        "NEXT_PUBLIC_MEDIA_BASE_URL": "https://media.milk-yeller.com",
+      },
+      "routes": [{ "pattern": "milk-yeller.com", "custom_domain": true }],
+    },
+  },
+}
